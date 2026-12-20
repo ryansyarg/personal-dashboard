@@ -1,0 +1,9 @@
+{
+  "name": "Personal Dashboard",
+  "short_name": "Dashboard",
+  "description": "A focused space to organise tasks and track your progress.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0d12",
+  "theme_color": "#0b0d12"
+}
