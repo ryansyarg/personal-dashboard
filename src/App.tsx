@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
-  Activity, ArrowDownRight, ArrowUpRight, CalendarDays, Check, CheckCheck,
-  ChevronDown, Circle, CircleHelp, Clock3, Command, LayoutDashboard, ListTodo,
+  Activity, ArrowUpRight, CalendarDays, Check, CheckCheck,
+  ChevronDown, Circle, Clock3, Command, LayoutDashboard, ListTodo,
   LogOut, Menu, Plus, Search, Settings2, Sparkles, Target, TrendingUp, X,
 } from 'lucide-react'
 import { format, isToday, isTomorrow, parseISO } from 'date-fns'
