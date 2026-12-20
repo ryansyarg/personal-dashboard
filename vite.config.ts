@@ -16,7 +16,10 @@ export default defineConfig({
         background_color: '#0b0d12',
         display: 'standalone',
         start_url: '/',
-        icons: [],
+        icons: [
+          { src: '/pwa-192.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+          { src: '/pwa-512.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+        ],
       },
     }),
   ],
