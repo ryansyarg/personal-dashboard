@@ -371,7 +371,7 @@ input:focus, select:focus { border-color: #8d80ed; box-shadow: 0 0 0 3px rgba(15
 .sidebar-collapsed .nav-label, .sidebar-collapsed .profile-copy,
 .sidebar-collapsed .signout-button { display: none; }
 .sidebar-collapsed .nav-link { justify-content: center; padding: 12px 8px; }
-.sidebar-collapsed .nav-count { position: absolute; margin: -23px 0 0 27px; font-size: 9px; }
+.sidebar-collapsed .nav-count { display: none; }
 .sidebar-collapsed .profile-chip { justify-content: center; padding-left: 0; padding-right: 0; }
 .sidebar-collapsed .sidebar-bottom > .nav-link { margin-bottom: 8px; }
 .sidebar-collapsed .nav-link svg { flex: none; }
