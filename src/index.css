@@ -603,3 +603,6 @@ input:focus, select:focus { border-color: #8d80ed; box-shadow: 0 0 0 3px rgba(15
 
 .overdue-empty { display:flex; align-items:center; gap:9px; padding:13px 2px 4px; color:#a9d7c9; font-size:11px; }
 .overdue-empty svg { color:#73c5a7; }
+
+.calendar-task-time { flex:none; color:#aaa1e9; font-size:8px; font-variant-numeric:tabular-nums; }
+@media(max-width:760px) { .calendar-task-time { font-size:7px; } }
