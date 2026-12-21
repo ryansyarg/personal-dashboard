@@ -237,7 +237,7 @@ function App() {
   function renderCalendarTask(task: Task) {
     const group = groups.find((item) => item.id === task.group_id)
     return <button className={`calendar-task ${task.status === 'done' ? 'calendar-task-done' : ''}`} key={task.id} onClick={() => void toggleTask(task)} title={`${task.title} · Click to ${task.status === 'done' ? 'reopen' : 'complete'}`}>
-      <i style={{ background: group?.color ?? '#8b7cf6' }} /><span>{task.title}</span>{task.status === 'done' && <Check size={11} />}
+      <i style={{ background: group?.color ?? '#8b7cf6' }} /><span>{task.title}</span>{task.start_time && <small className="calendar-task-time">{task.start_time.slice(0,5)}</small>}{task.status === 'done' && <Check size={11} />}
     </button>
   }
   const tasksForDay = (day: Date) => tasks.filter((task) => task.due_date === format(day, 'yyyy-MM-dd'))
