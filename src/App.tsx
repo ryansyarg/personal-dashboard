@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties, type For
 import {
   Activity, ArrowUpRight, CalendarDays, Check, CheckCheck,
   ChevronLeft, ChevronRight, Circle, Command, LayoutDashboard,
-  ListTodo, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search,
+  ListTodo, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Clock,
   Settings2, Sparkles, Target, TrendingUp, X,
 } from 'lucide-react'
 import {
@@ -64,12 +64,14 @@ function App() {
   const [groups, setGroups] = useState<TaskGroup[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
   const [selectedGroup, setSelectedGroup] = useState('all')
-  const [search, setSearch] = useState('')
   const [showComposer, setShowComposer] = useState(false)
   const [newTitle, setNewTitle] = useState('')
   const [newGroup, setNewGroup] = useState('')
   const [newPriority, setNewPriority] = useState<TaskPriority>('medium')
   const [newDueDate, setNewDueDate] = useState('')
+  const [newDescription, setNewDescription] = useState('')
+  const [newStartTime, setNewStartTime] = useState('')
+  const [newEndTime, setNewEndTime] = useState('')
   const [newGroupName, setNewGroupName] = useState('')
   const [showGroupCreator, setShowGroupCreator] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -119,9 +121,8 @@ function App() {
   const overdueTasks = useMemo(() => activeTasks.filter((task) => task.due_date && task.due_date < todayKey()), [activeTasks])
   const visibleTasks = useMemo(() => tasks.filter((task) => {
     const groupMatch = selectedGroup === 'all' || task.group_id === selectedGroup
-    const searchMatch = task.title.toLowerCase().includes(search.toLowerCase())
-    return groupMatch && searchMatch && task.status !== 'done'
-  }), [tasks, selectedGroup, search])
+    return groupMatch && task.status !== 'done'
+  }), [tasks, selectedGroup])
 
   async function handleSignIn(event: FormEvent) {
     event.preventDefault()
@@ -140,13 +141,13 @@ function App() {
     if (!supabase || !session?.user || !newTitle.trim()) return
     setBusy(true)
     const { data, error } = await supabase.from('tasks').insert({
-      user_id: session.user.id, title: newTitle.trim(), group_id: newGroup || null,
-      priority: newPriority, due_date: newDueDate || null,
+      user_id: session.user.id, title: newTitle.trim(), description: newDescription.trim() || null, group_id: newGroup || null,
+      priority: newPriority, due_date: newDueDate || null, start_time: newStartTime || null, end_time: newEndTime || null,
     }).select().single()
     if (error) setNotice(error.message)
     else {
       setTasks((current) => [data as Task, ...current])
-      setNewTitle(''); setNewDueDate(''); setNewGroup(''); setNewPriority('medium')
+      setNewTitle(''); setNewDescription(''); setNewDueDate(''); setNewStartTime(''); setNewEndTime(''); setNewGroup(''); setNewPriority('medium')
       setShowComposer(false); setNotice('Task added')
     }
     setBusy(false)
@@ -185,8 +186,21 @@ function App() {
   const groupProgress = groups.map((group) => {
     const groupTasks = tasks.filter((task) => task.group_id === group.id)
     const done = groupTasks.filter((task) => task.status === 'done').length
-    return { ...group, total: groupTasks.length, percent: groupTasks.length ? Math.round(done / groupTasks.length * 100) : 0 }
-  }).filter((group) => group.total > 0)
+    const open = groupTasks.filter((task) => task.status !== 'done').length
+    const overdue = groupTasks.filter((task) => task.status !== 'done' && task.due_date && task.due_date < todayKey()).length
+    return { ...group, total: groupTasks.length, done, open, overdue, percent: groupTasks.length ? Math.round(done / groupTasks.length * 100) : 0 }
+  })
+  const currentWeekStart = startOfWeek(new Date(), { weekStartsOn: 1 })
+  const currentWeekEnd = endOfWeek(new Date(), { weekStartsOn: 1 })
+  const previousWeekStart = subWeeks(currentWeekStart, 1)
+  const previousWeekEnd = subDays(currentWeekStart, 1)
+  const completedThisWeek = completedTasks.filter((task) => task.completed_at && new Date(task.completed_at) >= currentWeekStart && new Date(task.completed_at) <= currentWeekEnd)
+  const completedLastWeek = completedTasks.filter((task) => task.completed_at && new Date(task.completed_at) >= previousWeekStart && new Date(task.completed_at) <= previousWeekEnd)
+  const createdThisWeek = tasks.filter((task) => new Date(task.created_at) >= currentWeekStart && new Date(task.created_at) <= currentWeekEnd)
+  const completedTodayCount = completedTasks.filter((task) => task.completed_at && isToday(new Date(task.completed_at))).length
+  const weekDays = eachDayOfInterval({ start: currentWeekStart, end: currentWeekEnd })
+  const weeklyBars = weekDays.map((day) => ({ day, count: completedTasks.filter((task) => task.completed_at && format(new Date(task.completed_at), 'yyyy-MM-dd') === format(day, 'yyyy-MM-dd')).length }))
+  const bestDay = weeklyBars.reduce((best, item) => item.count > best.count ? item : best, { day: new Date(), count: 0 })
   const calendarStart = calendarMode === 'month'
     ? startOfWeek(startOfMonth(calendarDate), { weekStartsOn: 1 })
     : calendarMode === 'week' ? startOfWeek(calendarDate, { weekStartsOn: 1 }) : calendarDate
@@ -202,15 +216,17 @@ function App() {
       : calendarMode === 'week' ? (direction > 0 ? addWeeks(date, 1) : subWeeks(date, 1))
       : (direction > 0 ? addDays(date, 1) : subDays(date, 1)))
   }
-  function openComposer(date?: Date) {
+  function openComposer(date?: Date, groupId?: string | null) {
     setNewDueDate(date ? format(date, 'yyyy-MM-dd') : '')
+    setNewGroup(groupId ?? (selectedGroup !== 'all' ? selectedGroup : ''))
+    setNewDescription(''); setNewStartTime(''); setNewEndTime(''); setNewTitle('')
     setShowComposer(true)
   }
   function renderTask(task: Task) {
     const group = groups.find((item) => item.id === task.group_id)
     return <div className="task-row" key={task.id}>
       <button className={`task-check ${task.status === 'done' ? 'checked' : ''}`} onClick={() => void toggleTask(task)} aria-label={task.status === 'done' ? 'Reopen task' : 'Complete task'}>{task.status === 'done' ? <Check size={14} /> : <Circle size={17} />}</button>
-      <div className="task-main"><span className={task.status === 'done' ? 'task-title is-done' : 'task-title'}>{task.title}</span><div className="task-meta">{group && <span className="group-tag"><i style={{ background: group.color }} />{group.name}</span>}{task.due_date && <span className={task.due_date < todayKey() && task.status !== 'done' ? 'due overdue' : 'due'}><CalendarDays size={12} />{dateLabel(task.due_date)}</span>}</div></div>
+      <div className="task-main"><span className={task.status === 'done' ? 'task-title is-done' : 'task-title'}>{task.title}</span><div className="task-meta">{group && <span className="group-tag"><i style={{ background: group.color }} />{group.name}</span>}{task.due_date && <span className={task.due_date < todayKey() && task.status !== 'done' ? 'due overdue' : 'due'}><CalendarDays size={12} />{dateLabel(task.due_date)}</span>}{(task.start_time || task.end_time) && <span className="due"><Clock size={12} />{task.start_time?.slice(0,5) ?? ''}{task.end_time ? `–${task.end_time.slice(0,5)}` : ''}</span>}</div></div>
       <span className={`priority priority-${task.priority}`}>{task.priority}</span>
     </div>
   }
@@ -247,17 +263,22 @@ function App() {
           {overdueTasks.length > 0 && <section className="panel overdue-panel"><div className="panel-heading"><div><h2>Overdue</h2><p className="muted">These tasks are past their due date.</p></div><span className="overdue-count">{overdueTasks.length}</span></div>{overdueTasks.slice(0, 5).map(renderTask)}{overdueTasks.length > 5 && <button className="text-button" onClick={() => { setSelectedGroup('all'); setView('tasks') }}>View all overdue <ArrowUpRight size={14} /></button>}</section>}<section className="panel recent-panel"><div className="panel-heading"><div><h2>Recently added</h2><p className="muted">Your latest tasks</p></div><button className="text-button" onClick={() => setView('tasks')}>All tasks <ArrowUpRight size={14} /></button></div>{tasks.slice(0, 4).length ? tasks.slice(0, 4).map(renderTask) : <div className="empty-inline">No tasks yet. Add your first one to get started.</div>}</section>
         </>}
         {view === 'tasks' && <>
-          <div className="page-heading"><div><p className="eyebrow">STAY ON TRACK</p><h1>Your tasks</h1><p className="muted">Keep the important things moving.</p></div><button className="primary-button" onClick={() => openComposer()}><Plus size={17} />New task</button></div>
-          <section className="task-groups-panel panel"><div className="groups-panel-heading"><div><h2>Task groups</h2><p className="muted">Organise tasks into the areas that matter to you.</p></div><button className="secondary-button" onClick={() => setShowGroupCreator((value) => !value)}><Plus size={15} />New group</button></div>
-            <div className="group-filter-list"><button className={selectedGroup === 'all' ? 'group-filter active' : 'group-filter'} onClick={() => setSelectedGroup('all')}><span className="group-dot all-dot" />All tasks <b>{tasks.length}</b></button>{groups.map((group) => <button key={group.id} className={selectedGroup === group.id ? 'group-filter active' : 'group-filter'} onClick={() => setSelectedGroup(group.id)}><span className="group-dot" style={{ background: group.color }} />{group.name}<b>{tasks.filter((task) => task.group_id === group.id).length}</b></button>)}</div>
-            {showGroupCreator && <form className="inline-form group-create-form" onSubmit={(event) => void addGroup(event)}><input value={newGroupName} onChange={(event) => setNewGroupName(event.target.value)} placeholder="Name your new group…" maxLength={60} autoFocus /><button className="primary-button" disabled={busy || !newGroupName.trim()}><Plus size={15} />Create group</button></form>}
-          </section>
-          <div className="toolbar"><div className="search-box"><Search size={16} /><input placeholder="Search tasks..." value={search} onChange={(event) => setSearch(event.target.value)} /></div><button className="filter-button" onClick={() => { setSelectedGroup('all'); setSearch('') }}>Clear filters <X size={13} /></button></div>
-          <section className="panel all-tasks-panel"><div className="panel-heading"><div><h2>{selectedGroup === 'all' ? 'All open tasks' : groups.find((group) => group.id === selectedGroup)?.name ?? 'Group tasks'}</h2><p className="muted">{visibleTasks.length} tasks shown</p></div></div>{visibleTasks.length ? visibleTasks.map(renderTask) : <div className="empty-state"><div className="empty-icon"><ListTodo size={19} /></div><strong>No tasks found</strong><span>Try another search or add a new task.</span></div>}</section>
-          {completedTasks.filter((task) => selectedGroup === 'all' || task.group_id === selectedGroup).length > 0 && <section className="panel completed-panel"><div className="panel-heading"><div><h2>Completed</h2><p className="muted">Finished tasks in this view</p></div></div>{completedTasks.filter((task) => selectedGroup === 'all' || task.group_id === selectedGroup).slice(0, 8).map(renderTask)}</section>}
+          <div className="page-heading tasks-page-heading"><div><h1>{selectedGroup === 'all' ? 'Your tasks' : groups.find((group) => group.id === selectedGroup)?.name ?? 'Your tasks'}</h1><p className="muted">{selectedGroup === 'all' ? 'Choose an area to see what needs doing.' : 'A focused view of this area.'}</p></div>{selectedGroup !== 'all' && <button className="secondary-button" onClick={() => setSelectedGroup('all')}><ChevronLeft size={15} />All groups</button>}</div>
+          {selectedGroup === 'all' ? <>
+            <div className="group-card-grid">{groupProgress.map((group) => <article className="group-card" key={group.id} style={{ '--group-color': group.color } as CSSProperties}>
+              <button className="group-card-main" onClick={() => setSelectedGroup(group.id)}><div className="group-card-top"><span className="group-card-dot" /><span className="group-card-open">Open group <ArrowUpRight size={13} /></span></div><h2>{group.name}</h2><div className="group-card-progress"><ProgressWheel value={group.percent} label="done" compact /><div className="group-card-numbers"><strong>{group.done}<small> / {group.total}</small></strong><span>tasks completed</span><span>{group.open} open{group.overdue ? ` · ${group.overdue} overdue` : ''}</span></div></div></button>
+              <div className="group-card-footer"><span>{group.total ? `${group.percent}% complete` : 'Ready for a fresh start'}</span><button className="group-add-task" onClick={() => openComposer(undefined, group.id)}><Plus size={14} />New task</button></div>
+            </article>)}
+            <button className="add-group-card" onClick={() => setShowGroupCreator(true)}><span className="add-group-icon"><Plus size={22} /></span><strong>Add a new group</strong><span>Create another area for your tasks</span></button></div>
+            {showGroupCreator && <form className="inline-form group-create-form group-create-panel" onSubmit={(event) => void addGroup(event)}><input value={newGroupName} onChange={(event) => setNewGroupName(event.target.value)} placeholder="Name your new group…" maxLength={60} autoFocus /><button className="primary-button" disabled={busy || !newGroupName.trim()}><Plus size={15} />Create group</button><button type="button" className="secondary-button" onClick={() => setShowGroupCreator(false)}>Cancel</button></form>}
+            {tasks.some((task) => !task.group_id) && <section className="panel unassigned-panel"><div className="panel-heading"><div><h2>Unassigned</h2><p className="muted">Tasks that haven't been placed in a group</p></div><button className="secondary-button" onClick={() => openComposer()}><Plus size={14} />New task</button></div>{tasks.filter((task) => !task.group_id && task.status !== 'done').map(renderTask)}</section>}
+          </> : <>
+            <section className="panel group-detail-panel"><div className="panel-heading"><div><h2>Open tasks</h2><p className="muted">{visibleTasks.length} remaining in this group</p></div><button className="primary-button" onClick={() => openComposer(undefined, selectedGroup)}><Plus size={16} />New task</button></div>{visibleTasks.length ? visibleTasks.map(renderTask) : <div className="empty-state"><div className="empty-icon"><Sparkles size={19} /></div><strong>Nothing on the list yet</strong><span>Add the first task to this group.</span></div>}</section>
+            {completedTasks.filter((task) => task.group_id === selectedGroup).length > 0 && <section className="panel completed-panel"><div className="panel-heading"><div><h2>Completed</h2><p className="muted">Finished tasks in this group</p></div></div>{completedTasks.filter((task) => task.group_id === selectedGroup).map(renderTask)}</section>}
+          </>}
         </>}
         {view === 'calendar' && <>
-          <div className="page-heading calendar-page-heading"><div><p className="eyebrow">PLAN AHEAD</p><h1>Calendar</h1><p className="muted">See your tasks in the context of your days.</p></div><button className="primary-button" onClick={() => openComposer(calendarDate)}><Plus size={17} />New task</button></div>
+          <div className="page-heading calendar-page-heading"><div><h1>Calendar</h1></div><button className="primary-button" onClick={() => openComposer(calendarDate)}><Plus size={17} />New task</button></div>
           <section className="calendar-panel panel">
             <div className="calendar-toolbar"><div className="calendar-date-controls"><button className="icon-button" onClick={() => moveCalendar(-1)} aria-label="Previous period"><ChevronLeft size={19} /></button><button className="calendar-heading-button" onClick={() => setCalendarDate(new Date())}>{calendarHeading}</button><button className="icon-button" onClick={() => moveCalendar(1)} aria-label="Next period"><ChevronRight size={19} /></button><button className="today-button" onClick={() => setCalendarDate(new Date())}>Today</button></div><div className="calendar-view-switch">{(['month', 'week', 'day'] as CalendarMode[]).map((mode) => <button key={mode} className={calendarMode === mode ? 'selected' : ''} onClick={() => setCalendarMode(mode)}>{mode[0].toUpperCase() + mode.slice(1)}</button>)}</div></div>
             {calendarMode !== 'day' ? <div className={`calendar-grid calendar-${calendarMode}`}><div className="calendar-weekdays">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => <span key={day}>{day}</span>)}</div><div className="calendar-days">{calendarDays.map((day) => <div key={day.toISOString()} className={`calendar-cell ${calendarMode === 'month' && !isSameMonth(day, calendarDate) ? 'outside-month' : ''} ${isToday(day) ? 'is-today' : ''} `}><button className="calendar-day-number" onClick={() => { setCalendarDate(day); setCalendarMode('day') }}>{format(day, 'd')}</button><div className="calendar-cell-tasks">{tasksForDay(day).slice(0, calendarMode === 'month' ? 3 : 8).map(renderCalendarTask)}{tasksForDay(day).length > (calendarMode === 'month' ? 3 : 8) && <span className="more-events">+{tasksForDay(day).length - (calendarMode === 'month' ? 3 : 8)} more</span>}</div><button className="calendar-add" onClick={() => openComposer(day)} aria-label={`Add task on ${format(day, 'd MMMM')}`}><Plus size={13} /></button></div>)}</div></div> : <div className="calendar-day-view"><div className="day-view-date"><span>{format(calendarDate, 'EEEE')}</span><strong>{format(calendarDate, 'd')}</strong><small>{format(calendarDate, 'MMMM yyyy')}</small></div><div className="day-view-tasks">{tasksForDay(calendarDate).length ? tasksForDay(calendarDate).map(renderTask) : <div className="empty-state"><div className="empty-icon"><CalendarDays size={19} /></div><strong>No tasks scheduled</strong><span>There is nothing due on this day yet.</span><button className="text-button" onClick={() => openComposer(calendarDate)}><Plus size={14} />Add a task</button></div>}</div></div>}
@@ -265,9 +286,12 @@ function App() {
           </section>
         </>}
         {view === 'stats' && <>
-          <div className="page-heading"><div><p className="eyebrow">SEE YOUR MOMENTUM</p><h1>Insights</h1><p className="muted">A snapshot of your activity in this workspace.</p></div></div>
-          <div className="stats-grid"><div className="stat-card"><div className="stat-top"><span>Total tasks</span><ListTodo size={17} /></div><strong>{tasks.length}</strong><small>Including completed</small></div><div className="stat-card"><div className="stat-top"><span>Completed</span><CheckCheck size={17} /></div><strong>{completedTasks.length}</strong><small>Nice work</small></div><div className="stat-card"><div className="stat-top"><span>In progress</span><Activity size={17} /></div><strong>{tasks.filter((task) => task.status === 'in_progress').length}</strong><small>Currently underway</small></div><div className="stat-card"><div className="stat-top"><span>Overdue</span><CalendarDays size={17} /></div><strong>{overdueTasks.length}</strong><small>Could use a review</small></div></div>
-          <section className="panel"><div className="panel-heading"><div><h2>By group</h2><p className="muted">Open tasks across your areas</p></div></div>{groups.length ? groups.map((group) => { const count = activeTasks.filter((task) => task.group_id === group.id).length; return <div className="group-stat" key={group.id}><div><i style={{ background: group.color }} /><span>{group.name}</span></div><b>{count}</b><div className="mini-bar"><span style={{ width: `${activeTasks.length ? count / activeTasks.length * 100 : 0}%`, background: group.color }} /></div></div> }) : <div className="empty-inline">Create groups in Tasks to organise your work.</div>}</section>
+          <div className="page-heading insights-page-heading"><div><h1>Your activity</h1><p className="muted">A week-by-week look at how things are moving.</p></div></div>
+          <div className="insight-highlight"><div><span className="insight-kicker">THIS WEEK</span><strong>{completedThisWeek.length} tasks completed</strong><p>{completedThisWeek.length >= completedLastWeek.length ? `${completedThisWeek.length - completedLastWeek.length} more than last week` : `${completedLastWeek.length - completedThisWeek.length} fewer than last week`}</p></div><div className="insight-highlight-icon"><TrendingUp size={25} /></div></div>
+          <div className="insight-stats-grid"><div className="insight-stat"><span>Completed today</span><strong>{completedTodayCount}</strong><small>Tasks finished today</small></div><div className="insight-stat"><span>Completed this week</span><strong>{completedThisWeek.length}</strong><small>Since Monday</small></div><div className="insight-stat"><span>Created this week</span><strong>{createdThisWeek.length}</strong><small>New tasks added</small></div><div className="insight-stat"><span>Last week</span><strong>{completedLastWeek.length}</strong><small>Tasks completed</small></div></div>
+          <section className="panel activity-chart-panel"><div className="panel-heading"><div><h2>Daily completions</h2><p className="muted">Tasks completed each day this week</p></div><span className="chart-total">{completedThisWeek.length} total</span></div><div className="activity-bars">{weeklyBars.map((item) => <div className="activity-bar-column" key={item.day.toISOString()}><strong>{item.count}</strong><div className="activity-bar-track"><span style={{ height: `${Math.max(item.count ? 8 : 3, completedThisWeek.length ? item.count / Math.max(...weeklyBars.map((bar) => bar.count), 1) * 100 : 3)}%` }} /></div><small>{format(item.day, 'EEE')}</small></div>)}</div></section>
+          <div className="insight-bottom-grid"><section className="panel insight-note-panel"><span className="insight-kicker">A LITTLE PATTERN</span><h2>{bestDay.count ? `${format(bestDay.day, 'EEEE')} was your strongest day` : 'Your week is just getting started'}</h2><p className="muted">{bestDay.count ? `You completed ${bestDay.count} ${bestDay.count === 1 ? 'task' : 'tasks'} that day.` : 'Complete a task and your activity will start appearing here.'}</p></section><section className="panel insight-note-panel"><span className="insight-kicker">ALL TIME</span><h2>{completedTasks.length} tasks finished</h2><p className="muted">Across {groups.length} {groups.length === 1 ? 'group' : 'groups'} and {tasks.length} total tasks in your workspace.</p></section></div>
+          <section className="panel insight-groups-panel"><div className="panel-heading"><div><h2>Group activity</h2><p className="muted">How your completed tasks are distributed</p></div></div>{groupProgress.length ? groupProgress.map((group) => <div className="insight-group-row" key={group.id}><span className="insight-group-dot" style={{ background: group.color }} /><span>{group.name}</span><div className="insight-group-track"><i style={{ width: `${completedTasks.length ? group.done / completedTasks.length * 100 : 0}%`, background: group.color }} /></div><strong>{group.done}</strong></div>) : <div className="empty-inline">Create a group to start tracking activity by area.</div>}</section>
         </>}
         {view === 'settings' && <>
           <div className="page-heading"><div><p className="eyebrow">YOUR WORKSPACE</p><h1>Settings</h1><p className="muted">A few account and workspace details.</p></div></div>
@@ -276,7 +300,7 @@ function App() {
         </>}
       </div>
     </main>
-    {showComposer && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowComposer(false) }}><form className="task-modal" onSubmit={(event) => void addTask(event)}><div className="modal-heading"><div><p className="eyebrow">QUICK CAPTURE</p><h2>New task</h2></div><button type="button" className="icon-button" onClick={() => setShowComposer(false)} aria-label="Close"><X size={19} /></button></div><label htmlFor="task-title">What needs doing?</label><input id="task-title" autoFocus value={newTitle} onChange={(event) => setNewTitle(event.target.value)} placeholder="Give your task a clear name" maxLength={200} required /><div className="form-row"><div><label htmlFor="task-group">Group</label><select id="task-group" value={newGroup} onChange={(event) => setNewGroup(event.target.value)}><option value="">No group</option>{groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select></div><div><label htmlFor="task-priority">Priority</label><select id="task-priority" value={newPriority} onChange={(event) => setNewPriority(event.target.value as TaskPriority)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></div><label htmlFor="task-date">Due date <span className="optional">(optional)</span></label><input id="task-date" type="date" value={newDueDate} onChange={(event) => setNewDueDate(event.target.value)} /><div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setShowComposer(false)}>Cancel</button><button className="primary-button" disabled={busy || !newTitle.trim()}>{busy ? 'Saving…' : <><Plus size={16} />Create task</>}</button></div></form></div>}
+    {showComposer && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowComposer(false) }}><form className="task-modal task-editor" onSubmit={(event) => void addTask(event)}><div className="modal-heading"><div><span className="insight-kicker">TASK DETAILS</span><h2>Create a task</h2><p className="muted">Add the details now, or keep it simple.</p></div><button type="button" className="icon-button" onClick={() => setShowComposer(false)} aria-label="Close"><X size={19} /></button></div><label htmlFor="task-title">Task name</label><input id="task-title" autoFocus value={newTitle} onChange={(event) => setNewTitle(event.target.value)} placeholder="What do you need to get done?" maxLength={200} required /><label htmlFor="task-description">Description <span className="optional">(optional)</span></label><textarea id="task-description" className="task-description-input" value={newDescription} onChange={(event) => setNewDescription(event.target.value)} placeholder="Add notes, links or useful details…" rows={3} maxLength={4000} /><div className="form-row"><div><label htmlFor="task-group">Group</label><select id="task-group" value={newGroup} onChange={(event) => setNewGroup(event.target.value)}><option value="">No group</option>{groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select></div><div><label htmlFor="task-priority">Priority</label><select id="task-priority" value={newPriority} onChange={(event) => setNewPriority(event.target.value as TaskPriority)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></div><div className="form-row task-schedule-row"><div><label htmlFor="task-date">Due date <span className="optional">(optional)</span></label><input id="task-date" type="date" value={newDueDate} onChange={(event) => setNewDueDate(event.target.value)} /></div><div className="task-time-fields"><label>Time slot <span className="optional">(optional)</span></label><div><input aria-label="Start time" type="time" value={newStartTime} onChange={(event) => setNewStartTime(event.target.value)} /><span>to</span><input aria-label="End time" type="time" value={newEndTime} onChange={(event) => setNewEndTime(event.target.value)} /></div></div></div><div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setShowComposer(false)}>Cancel</button><button className="primary-button" disabled={busy || !newTitle.trim()}>{busy ? 'Saving…' : <><Plus size={16} />Create task</>}</button></div></form></div>}
     {notice && <button className="toast" onClick={() => setNotice('')}><Check size={15} />{notice}<X size={14} /></button>}
   </div>
 }
