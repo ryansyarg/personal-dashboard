@@ -546,7 +546,7 @@ input:focus, select:focus { border-color: #8d80ed; box-shadow: 0 0 0 3px rgba(15
 .task-editor .form-row { margin-top:5px; }
 .task-editor .form-row > div { min-width:0; }
 .task-editor .form-row select,.task-editor .form-row input { width:100%; }
-.task-description-input { min-height:82px; resize:vertical; background:#101720; border:1px solid #303b4b; border-radius:9px; color:#e7eaf0; padding:11px; font:12px/1.55 inherit; outline:none; transition:border-color .2s,box-shadow .2s; }
+.task-description-input { min-height:82px; resize:vertical; background:#101720; border:1px solid #303b4b; border-radius:9px; color:#e7eaf0; padding:11px; font:inherit; font-size:12px; line-height:1.55; outline:none; transition:border-color .2s,box-shadow .2s; }
 .task-description-input:focus { border-color:#8d80ed; box-shadow:0 0 0 3px rgba(154,140,255,.08); }
 .task-time-fields > div { display:flex; align-items:center; gap:7px; }
 .task-time-fields > div input { min-width:0; flex:1; }
