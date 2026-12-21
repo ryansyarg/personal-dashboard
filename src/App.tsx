@@ -158,7 +158,10 @@ function App() {
     const completedAt = nextStatus === 'done' ? new Date().toISOString() : null
     const { error } = await supabase.from('tasks').update({ status: nextStatus, completed_at: completedAt }).eq('id', task.id)
     if (error) setNotice(error.message)
-    else setTasks((current) => current.map((item) => item.id === task.id ? { ...item, status: nextStatus, completed_at: completedAt } : item))
+    else {
+      setTasks((current) => current.map((item) => item.id === task.id ? { ...item, status: nextStatus, completed_at: completedAt } : item))
+      if (nextStatus === 'done') setNotice('Well done! Task completed ✨')
+    }
   }
   async function addGroup(event: FormEvent) {
     event.preventDefault()
@@ -226,7 +229,7 @@ function App() {
     const group = groups.find((item) => item.id === task.group_id)
     return <div className="task-row" key={task.id}>
       <button className={`task-check ${task.status === 'done' ? 'checked' : ''}`} onClick={() => void toggleTask(task)} aria-label={task.status === 'done' ? 'Reopen task' : 'Complete task'}>{task.status === 'done' ? <Check size={14} /> : <Circle size={17} />}</button>
-      <div className="task-main"><span className={task.status === 'done' ? 'task-title is-done' : 'task-title'}>{task.title}</span><div className="task-meta">{group && <span className="group-tag"><i style={{ background: group.color }} />{group.name}</span>}{task.due_date && <span className={task.due_date < todayKey() && task.status !== 'done' ? 'due overdue' : 'due'}><CalendarDays size={12} />{dateLabel(task.due_date)}</span>}{(task.start_time || task.end_time) && <span className="due"><Clock size={12} />{task.start_time?.slice(0,5) ?? ''}{task.end_time ? `–${task.end_time.slice(0,5)}` : ''}</span>}</div></div>
+      <div className="task-main"><span className={task.status === 'done' ? 'task-title is-done' : 'task-title'}>{task.title}</span>{task.description && <span className="task-description-preview">{task.description}</span>}<div className="task-meta">{group && <span className="group-tag"><i style={{ background: group.color }} />{group.name}</span>}{task.due_date && <span className={task.due_date < todayKey() && task.status !== 'done' ? 'due overdue' : 'due'}><CalendarDays size={12} />{dateLabel(task.due_date)}</span>}{(task.start_time || task.end_time) && <span className="due"><Clock size={12} />{task.start_time?.slice(0,5) ?? ''}{task.end_time ? `–${task.end_time.slice(0,5)}` : ''}</span>}</div></div>
       <span className={`priority priority-${task.priority}`}>{task.priority}</span>
     </div>
   }
