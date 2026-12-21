@@ -25,6 +25,27 @@ const navItems: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
 ]
 const groupPalette = ['#8b7cf6', '#38bdf8', '#34d399', '#f59e0b', '#f472b6', '#a3a3a3']
 const todayKey = () => format(new Date(), 'yyyy-MM-dd')
+function ProgressWheel({ value, label, compact = false }: { value: number; label: string; compact?: boolean }) {
+  const [displayValue, setDisplayValue] = useState(value)
+  useEffect(() => {
+    const startValue = displayValue
+    const startTime = performance.now()
+    const duration = 850
+    let frame = 0
+    const animate = (now: number) => {
+      const progress = Math.min((now - startTime) / duration, 1)
+      const eased = 1 - Math.pow(1 - progress, 3)
+      setDisplayValue(Math.round(startValue + (value - startValue) * eased))
+      if (progress < 1) frame = requestAnimationFrame(animate)
+    }
+    frame = requestAnimationFrame(animate)
+    return () => cancelAnimationFrame(frame)
+  }, [value])
+  return <div className={compact ? 'progress-wheel progress-wheel-compact' : 'progress-wheel'} style={{ background: `conic-gradient(var(--wheel-color, #9a8cff) ${displayValue * 3.6}deg, #293342 0deg)` }}>
+    <div className="progress-wheel-inner"><strong>{displayValue}%</strong><span>{label}</span></div>
+  </div>
+}
+
 const dateLabel = (date: string | null) => {
   if (!date) return 'No due date'
   const parsed = parseISO(date)
@@ -161,6 +182,12 @@ function App() {
 
   const firstName = session.user.email?.split('@')[0] ?? 'there'
   const completion = tasks.length ? Math.round((completedTasks.length / tasks.length) * 100) : 0
+  const overdueTasks = activeTasks.filter((task) => task.due_date && task.due_date < todayKey())
+  const groupProgress = groups.map((group) => {
+    const groupTasks = tasks.filter((task) => task.group_id === group.id)
+    const done = groupTasks.filter((task) => task.status === 'done').length
+    return { ...group, total: groupTasks.length, percent: groupTasks.length ? Math.round(done / groupTasks.length * 100) : 0 }
+  }).filter((group) => group.total > 0)
   const calendarStart = calendarMode === 'month'
     ? startOfWeek(startOfMonth(calendarDate), { weekStartsOn: 1 })
     : calendarMode === 'week' ? startOfWeek(calendarDate, { weekStartsOn: 1 }) : calendarDate
@@ -214,11 +241,11 @@ function App() {
       </header>
       <div className="page-content">
         {view === 'overview' && <>
-          <div className="page-heading"><div><p className="eyebrow">YOUR OVERVIEW</p><h1>Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}, {firstName}.</h1><p className="muted">A little progress each day adds up. Here's your workspace at a glance.</p></div><button className="primary-button" onClick={() => openComposer()}><Plus size={17} />New task</button></div>
-          <div className="stats-grid"><div className="stat-card"><div className="stat-top"><span>Open tasks</span><ListTodo size={17} /></div><strong>{activeTasks.length}</strong><small>Across all your groups</small></div><div className="stat-card"><div className="stat-top"><span>Due today</span><CalendarDays size={17} /></div><strong>{todayTasks.length}</strong><small>{overdueTasks.length ? `${overdueTasks.length} overdue` : 'You are up to date'}</small></div><div className="stat-card"><div className="stat-top"><span>Completed</span><CheckCheck size={17} /></div><strong>{completedTasks.length}</strong><small>Tasks finished so far</small></div><div className="stat-card"><div className="stat-top"><span>Completion</span><Target size={17} /></div><strong>{completion}<em>%</em></strong><small>Of all tasks created</small></div></div>
+          <div className="page-heading overview-page-heading"><div><h1>Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}, {firstName}.</h1></div><button className="primary-button" onClick={() => openComposer()}><Plus size={17} />New task</button></div>
+          <div className="stats-grid"><div className="stat-card"><div className="stat-top"><span>Open tasks</span><ListTodo size={17} /></div><strong>{activeTasks.length}</strong><small>Across all your groups</small></div><div className="stat-card"><div className="stat-top"><span>Due today</span><CalendarDays size={17} /></div><strong>{todayTasks.length}</strong><small>Tasks scheduled for today</small></div><div className="stat-card"><div className="stat-top"><span>Completed</span><CheckCheck size={17} /></div><strong>{completedTasks.length}</strong><small>Tasks finished so far</small></div><div className="stat-card overdue-stat-card"><div className="stat-top"><span>Overdue</span><CalendarDays size={17} /></div><strong>{overdueTasks.length}</strong><small>{overdueTasks.length ? 'Need your attention' : 'All caught up'}</small></div></div>
           <div className="overview-grid"><section className="panel task-panel"><div className="panel-heading"><div><h2>Today's focus</h2><p className="muted">The tasks with a deadline today</p></div><button className="text-button" onClick={() => setView('tasks')}>View all <ArrowUpRight size={14} /></button></div>{todayTasks.length ? todayTasks.map(renderTask) : <div className="empty-state"><div className="empty-icon"><Sparkles size={19} /></div><strong>Nothing due today</strong><span>Enjoy the breathing room or add a task when you're ready.</span></div>}</section>
-          <section className="panel progress-panel"><div className="panel-heading"><div><h2>Overall progress</h2><p className="muted">Your task completion</p></div><TrendingUp size={17} className="panel-icon" /></div><div className="progress-ring-wrap"><div className="progress-ring" style={{ background: `conic-gradient(#8b7cf6 ${completion * 3.6}deg, #262936 0deg)` }}><div className="progress-ring-inner"><strong>{completion}%</strong><span>complete</span></div></div></div><div className="progress-legend"><span><i className="legend-purple" />Completed <b>{completedTasks.length}</b></span><span><i className="legend-grey" />Remaining <b>{activeTasks.length}</b></span></div></section></div>
-          <section className="panel recent-panel"><div className="panel-heading"><div><h2>Recently added</h2><p className="muted">Your latest tasks</p></div><button className="text-button" onClick={() => setView('tasks')}>All tasks <ArrowUpRight size={14} /></button></div>{tasks.slice(0, 4).length ? tasks.slice(0, 4).map(renderTask) : <div className="empty-inline">No tasks yet. Add your first one to get started.</div>}</section>
+          <section className="panel progress-panel"><div className="panel-heading"><div><h2>Progress</h2><p className="muted">Every completed task moves the wheel.</p></div><TrendingUp size={17} className="panel-icon" /></div><div className="overall-wheel-wrap"><ProgressWheel value={completion} label="complete" /></div><div className="progress-legend"><span><i className="legend-purple" />Completed <b>{completedTasks.length}</b></span><span><i className="legend-grey" />Remaining <b>{activeTasks.length}</b></span></div>{groupProgress.length > 0 && <div className="group-progress-grid"><div className="group-progress-heading">BY GROUP</div>{groupProgress.map((group) => <div className="group-progress-item" key={group.id} style={{ '--wheel-color': group.color } as React.CSSProperties}><ProgressWheel value={group.percent} label={group.name} compact /><span>{group.total} {group.total === 1 ? 'task' : 'tasks'}</span></div>)}</div>}</section></div>
+          {overdueTasks.length > 0 && <section className="panel overdue-panel"><div className="panel-heading"><div><h2>Overdue</h2><p className="muted">These tasks are past their due date.</p></div><span className="overdue-count">{overdueTasks.length}</span></div>{overdueTasks.slice(0, 5).map(renderTask)}{overdueTasks.length > 5 && <button className="text-button" onClick={() => { setSelectedGroup('all'); setView('tasks') }}>View all overdue <ArrowUpRight size={14} /></button>}</section>}<section className="panel recent-panel"><div className="panel-heading"><div><h2>Recently added</h2><p className="muted">Your latest tasks</p></div><button className="text-button" onClick={() => setView('tasks')}>All tasks <ArrowUpRight size={14} /></button></div>{tasks.slice(0, 4).length ? tasks.slice(0, 4).map(renderTask) : <div className="empty-inline">No tasks yet. Add your first one to get started.</div>}</section>
         </>}
         {view === 'tasks' && <>
           <div className="page-heading"><div><p className="eyebrow">STAY ON TRACK</p><h1>Your tasks</h1><p className="muted">Keep the important things moving.</p></div><button className="primary-button" onClick={() => openComposer()}><Plus size={17} />New task</button></div>
