@@ -606,3 +606,47 @@ input:focus, select:focus { border-color: #8d80ed; box-shadow: 0 0 0 3px rgba(15
 
 .calendar-task-time { flex:none; color:#aaa1e9; font-size:8px; font-variant-numeric:tabular-nums; }
 @media(max-width:760px) { .calendar-task-time { font-size:7px; } }
+
+
+/* Sharper, more editorial dashboard treatment */
+.panel,.stat-card,.group-card,.add-group-card,.insight-highlight,.insight-stat,
+.insight-note-panel,.calendar-panel,.task-modal,.auth-card,.overdue-count,
+.group-create-panel,.calendar-weekdays,.calendar-days,.calendar-day-view,
+.calendar-view-switch,.calendar-view-switch button,.today-button,
+.primary-button,.secondary-button,.text-button,.filter-button,.group-filter,
+.group-add-task,.add-group-icon,.task-row,.task-check,.task-editor input,
+.task-editor select,.task-description-input,.icon-button,.avatar,.brand-mark,
+.calendar-task,.calendar-day-number,.progress-wheel-inner,.insight-highlight-icon,
+.empty-icon,.nav-link,.profile-chip,.account-email,.success-note,.setup-steps {
+  border-radius:2px !important;
+}
+.progress-wheel,.progress-wheel::before { border-radius:50% !important; }
+.stat-card { box-shadow:none; }
+.panel,.stat-card,.group-card,.insight-stat,.insight-note-panel {
+  box-shadow:none;
+}
+.group-card { border-width:1px; }
+.group-card:hover { transform:translateY(-1px); box-shadow:none; }
+.add-group-card:hover { transform:translateY(-1px); }
+.group-card-footer { background:rgba(7,11,17,.28); }
+.group-card-progress .progress-wheel-inner { border-radius:50% !important; }
+.overdue-panel,.insight-highlight { background:#171f2a; }
+.activity-legend { display:flex; align-items:center; gap:16px; margin:4px 0 12px; color:#8995a6; font-size:10px; }
+.activity-legend span { display:flex; align-items:center; gap:6px; }
+.activity-legend i { width:8px; height:8px; display:inline-block; }
+.activity-legend .created-key { background:#54b6a0; }
+.activity-legend .completed-key { background:#9a8cff; }
+.activity-bar-pair { height:145px; width:min(100%,52px); display:flex; align-items:flex-end; justify-content:center; gap:5px; }
+.activity-bar-pair .activity-bar-track { height:100%; width:17px; flex:none; border-radius:1px; background:#222d3b; }
+.activity-bar-pair .activity-bar-track span { border-radius:1px 1px 0 0; box-shadow:none; }
+.activity-bar-pair .created-track span { background:linear-gradient(180deg,#78cbb8,#3f9988); }
+.activity-bar-pair .completed-track span { background:linear-gradient(180deg,#b2a8ff,#7669d1); }
+.activity-bar-values { display:flex; gap:7px; color:#8390a2; font-size:9px; font-variant-numeric:tabular-nums; }
+.activity-bar-values b { font-weight:500; }
+.unassigned-panel { border-left:2px solid #7f8a9a; }
+.all-group-card { order:-1; }
+.stat-card small:empty { display:none; }
+@media(max-width:480px) {
+  .activity-bar-pair { gap:3px; }
+  .activity-bar-pair .activity-bar-track { width:14px; }
+}
