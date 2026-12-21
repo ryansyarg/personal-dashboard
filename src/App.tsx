@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
-  Activity, ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCheck,
-  ChevronDown, ChevronLeft, ChevronRight, Circle, Command, LayoutDashboard,
+  Activity, ArrowUpRight, CalendarDays, Check, CheckCheck,
+  ChevronLeft, ChevronRight, Circle, Command, LayoutDashboard,
   ListTodo, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search,
   Settings2, Sparkles, Target, TrendingUp, X,
 } from 'lucide-react'
 import {
   addDays, addMonths, addWeeks, eachDayOfInterval, endOfMonth, endOfWeek,
-  format, isSameDay, isSameMonth, isToday, isTomorrow, parseISO, startOfMonth,
+  format, isSameMonth, isToday, isTomorrow, parseISO, startOfMonth,
   startOfWeek, subDays, subMonths, subWeeks,
 } from 'date-fns'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
