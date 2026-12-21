@@ -20,6 +20,8 @@ export interface Task {
   status: TaskStatus
   priority: TaskPriority
   due_date: string | null
+  start_time: string | null
+  end_time: string | null
   completed_at: string | null
   archived_at: string | null
   sort_order: number
