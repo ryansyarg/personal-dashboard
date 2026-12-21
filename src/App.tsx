@@ -54,9 +54,15 @@ function App() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [calendarMode, setCalendarMode] = useState<CalendarMode>('month')
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.localStorage.getItem('personalspace-sidebar-collapsed') === 'true')
+  const [calendarMode, setCalendarMode] = useState<CalendarMode>(() => {
+    const saved = window.localStorage.getItem('personalspace-calendar-mode')
+    return saved === 'week' || saved === 'day' ? saved : 'month'
+  })
   const [calendarDate, setCalendarDate] = useState(new Date())
+
+  useEffect(() => { window.localStorage.setItem('personalspace-sidebar-collapsed', String(sidebarCollapsed)) }, [sidebarCollapsed])
+  useEffect(() => { window.localStorage.setItem('personalspace-calendar-mode', calendarMode) }, [calendarMode])
 
   const loadWorkspace = useCallback(async (userId: string) => {
     if (!supabase) return
