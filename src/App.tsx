@@ -221,7 +221,7 @@ function App() {
   }
   function openComposer(date?: Date, groupId?: string | null) {
     setNewDueDate(date ? format(date, 'yyyy-MM-dd') : '')
-    setNewGroup(groupId ?? (selectedGroup !== 'all' ? selectedGroup : ''))
+    setNewGroup(groupId ?? (view === 'tasks' && selectedGroup !== 'all' ? selectedGroup : ''))
     setNewDescription(''); setNewStartTime(''); setNewEndTime(''); setNewTitle('')
     setShowComposer(true)
   }
