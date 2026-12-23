@@ -3,7 +3,7 @@ import {
   Activity, ArrowUpRight, CalendarDays, Check, CheckCheck, Trash2,
   ChevronLeft, ChevronRight, Circle, Command, LayoutDashboard,
   ListTodo, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Clock,
-  Settings2, Sparkles, TrendingUp, X,
+  Settings2, Sparkles, TrendingUp, X, Pencil,
 } from 'lucide-react'
 import {
   addDays, addMonths, addWeeks, eachDayOfInterval, endOfMonth, endOfWeek,
@@ -12,7 +12,7 @@ import {
 } from 'date-fns'
 import { supabase, isSupabaseConfigured } from './lib/supabase'
 import type { Session } from '@supabase/supabase-js'
-import type { Task, TaskGroup, TaskPriority, TaskStatus } from './types'
+import type { Task, TaskGroup, TaskStatus } from './types'
 
 type View = 'overview' | 'tasks' | 'calendar' | 'stats' | 'settings'
 type CalendarMode = 'month' | 'week' | 'day'
@@ -67,9 +67,9 @@ function App() {
   const [taskFilter, setTaskFilter] = useState<'all' | 'open' | 'today' | 'completed' | 'overdue'>('all')
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null)
   const [showComposer, setShowComposer] = useState(false)
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
   const [newTitle, setNewTitle] = useState('')
   const [newGroup, setNewGroup] = useState('')
-  const [newPriority, setNewPriority] = useState<TaskPriority>('medium')
   const [newDueDate, setNewDueDate] = useState('')
   const [newDescription, setNewDescription] = useState('')
   const [newStartTime, setNewStartTime] = useState('')
@@ -129,9 +129,7 @@ function App() {
     if (a.start_time && b.start_time) { const timeOrder = a.start_time.localeCompare(b.start_time); if (timeOrder) return timeOrder }
     if (a.start_time && !b.start_time) return -1
     if (!a.start_time && b.start_time) return 1
-    const priorityRank = { high: 0, medium: 1, low: 2 }
-    const priorityOrder = priorityRank[a.priority] - priorityRank[b.priority]
-    return priorityOrder || a.created_at.localeCompare(b.created_at)
+    return a.created_at.localeCompare(b.created_at)
   })
   const visibleTasks = useMemo(() => sortTasks(tasks.filter((task) => {
     const groupMatch = selectedGroup === 'all' || selectedGroup === 'all-tasks' || task.group_id === selectedGroup
@@ -157,13 +155,26 @@ function App() {
     setBusy(true)
     const { data, error } = await supabase.from('tasks').insert({
       user_id: session.user.id, title: newTitle.trim(), description: newDescription.trim() || null, group_id: newGroup || null,
-      priority: newPriority, due_date: newDueDate || null, start_time: newStartTime || null, end_time: newEndTime || null,
+      priority: 'medium', due_date: newDueDate || null, start_time: newStartTime || null, end_time: newEndTime || null,
     }).select().single()
     if (error) setNotice(error.message)
     else {
       setTasks((current) => [data as Task, ...current])
-      setNewTitle(''); setNewDescription(''); setNewDueDate(''); setNewStartTime(''); setNewEndTime(''); setNewGroup(''); setNewPriority('medium')
-      setShowComposer(false); setNotice('Task added')
+      setNewTitle(''); setNewDescription(''); setNewDueDate(''); setNewStartTime(''); setNewEndTime(''); setNewGroup('')
+      setShowComposer(false); setEditingTaskId(null); setNotice('Task added')
+    }
+    setBusy(false)
+  }
+  async function saveTask(event: FormEvent) {
+    event.preventDefault()
+    if (!supabase || !editingTaskId || !newTitle.trim()) return
+    setBusy(true)
+    const updates = { title: newTitle.trim(), description: newDescription.trim() || null, group_id: newGroup || null, due_date: newDueDate || null, start_time: newStartTime || null, end_time: newEndTime || null }
+    const { data, error } = await supabase.from('tasks').update(updates).eq('id', editingTaskId).select().single()
+    if (error) setNotice(error.message)
+    else {
+      setTasks((current) => current.map((task) => task.id === editingTaskId ? data as Task : task))
+      setShowComposer(false); setEditingTaskId(null); setExpandedTaskId(null); setNotice('Task updated')
     }
     setBusy(false)
   }
@@ -243,9 +254,20 @@ function App() {
       : (direction > 0 ? addDays(date, 1) : subDays(date, 1)))
   }
   function openComposer(date?: Date, groupId?: string | null) {
+    setEditingTaskId(null)
     setNewDueDate(date ? format(date, 'yyyy-MM-dd') : taskFilter === 'today' ? todayKey() : '')
     setNewGroup(groupId ?? (view === 'tasks' && selectedGroup !== 'all' && selectedGroup !== 'all-tasks' ? selectedGroup : ''))
     setNewDescription(''); setNewStartTime(''); setNewEndTime(''); setNewTitle('')
+    setShowComposer(true)
+  }
+  function openTaskEditor(task: Task) {
+    setEditingTaskId(task.id)
+    setNewTitle(task.title)
+    setNewDescription(task.description ?? '')
+    setNewGroup(task.group_id ?? '')
+    setNewDueDate(task.due_date ?? '')
+    setNewStartTime(task.start_time?.slice(0, 5) ?? '')
+    setNewEndTime(task.end_time?.slice(0, 5) ?? '')
     setShowComposer(true)
   }
   function renderTask(task: Task, context = 'main') {
@@ -254,9 +276,9 @@ function App() {
     const expanded = expandedTaskId === expansionKey
     return <div className={`task-row task-row-expandable ${expanded ? 'task-row-expanded' : ''}`} key={`${context}-${task.id}`}>
       <button className={`task-check ${task.status === 'done' ? 'checked' : ''}`} onClick={() => void toggleTask(task)} aria-label={task.status === 'done' ? 'Reopen task' : 'Complete task'}>{task.status === 'done' ? <Check size={14} /> : <Circle size={17} />}</button>
-      <button className="task-main task-expand-trigger" onClick={() => setExpandedTaskId(expanded ? null : expansionKey)} aria-expanded={expanded}><span className={task.status === 'done' ? 'task-title is-done' : 'task-title'}>{task.title}</span><div className="task-meta">{group && <span className="group-tag"><i style={{ background: group.color }} />{group.name}</span>}<span className={`priority priority-${task.priority}`}>{task.priority}</span>{task.due_date && <span className={task.due_date < todayKey() && task.status !== 'done' ? 'due overdue' : 'due'}><CalendarDays size={12} />{dateLabel(task.due_date)}</span>}{(task.start_time || task.end_time) && <span className="due"><Clock size={12} />{task.start_time?.slice(0,5) ?? ''}{task.end_time ? `–${task.end_time.slice(0,5)}` : ''}</span>}</div></button>
+      <button className="task-main task-expand-trigger" onClick={() => setExpandedTaskId(expanded ? null : expansionKey)} aria-expanded={expanded}><span className={task.status === 'done' ? 'task-title is-done' : 'task-title'}>{task.title}</span><div className="task-meta">{group && <span className="group-tag"><i style={{ background: group.color }} />{group.name}</span>}{task.due_date && <span className={task.due_date < todayKey() && task.status !== 'done' ? 'due overdue' : 'due'}><CalendarDays size={12} />{dateLabel(task.due_date)}</span>}{(task.start_time || task.end_time) && <span className="due"><Clock size={12} />{task.start_time?.slice(0,5) ?? ''}{task.end_time ? `–${task.end_time.slice(0,5)}` : ''}</span>}</div></button>
       <button className="task-delete-inline" onClick={() => void deleteTask(task)} aria-label={`Delete ${task.title}`} title="Delete task"><Trash2 size={14} /></button>
-      {expanded && <div className="task-expanded-details">{task.description && <p>{task.description}</p>}{!task.description && <p className="muted">No additional details.</p>}</div>}
+      {expanded && <div className="task-expanded-details">{task.description && <p>{task.description}</p>}{!task.description && <p className="muted">No additional details.</p>}<button className="secondary-button task-edit-button" onClick={() => openTaskEditor(task)}><Pencil size={13} />Edit task</button></div>}
     </div>
   }
   function renderCalendarTask(task: Task) {
@@ -329,7 +351,7 @@ function App() {
         </>}
       </div>
     </main>
-    {showComposer && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowComposer(false) }}><form className="task-modal task-editor" onSubmit={(event) => void addTask(event)}><div className="modal-heading"><div><span className="insight-kicker">TASK DETAILS</span><h2>Create a task</h2><p className="muted">Add the details now, or keep it simple.</p></div><button type="button" className="icon-button" onClick={() => setShowComposer(false)} aria-label="Close"><X size={19} /></button></div><label htmlFor="task-title">Task name</label><input id="task-title" autoFocus value={newTitle} onChange={(event) => setNewTitle(event.target.value)} placeholder="What do you need to get done?" maxLength={200} required /><label htmlFor="task-description">Description <span className="optional">(optional)</span></label><textarea id="task-description" className="task-description-input" value={newDescription} onChange={(event) => setNewDescription(event.target.value)} placeholder="Add notes, links or useful details…" rows={3} maxLength={4000} /><div className="form-row"><div><label htmlFor="task-group">Group</label><select id="task-group" value={newGroup} onChange={(event) => setNewGroup(event.target.value)}><option value="">No group</option>{groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select></div><div><label htmlFor="task-priority">Priority</label><select id="task-priority" value={newPriority} onChange={(event) => setNewPriority(event.target.value as TaskPriority)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div></div><div className="form-row task-schedule-row"><div><label htmlFor="task-date">Due date <span className="optional">(optional)</span></label><input id="task-date" type="date" value={newDueDate} onChange={(event) => setNewDueDate(event.target.value)} /></div><div className="task-time-fields"><label>Time slot <span className="optional">(optional)</span></label><div><input aria-label="Start time" type="time" value={newStartTime} onChange={(event) => setNewStartTime(event.target.value)} /><span>to</span><input aria-label="End time" type="time" value={newEndTime} onChange={(event) => setNewEndTime(event.target.value)} /></div></div></div><div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setShowComposer(false)}>Cancel</button><button className="primary-button" disabled={busy || !newTitle.trim()}>{busy ? 'Saving…' : <><Plus size={16} />Create task</>}</button></div></form></div>}
+    {showComposer && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowComposer(false) }}><form className="task-modal task-editor" onSubmit={(event) => void (editingTaskId ? saveTask(event) : addTask(event))}><div className="modal-heading"><div><span className="insight-kicker">TASK DETAILS</span><h2>{editingTaskId ? 'Edit task' : 'Create a task'}</h2><p className="muted">{editingTaskId ? 'Update any of the task details below.' : 'Add the details now, or keep it simple.'}</p></div><button type="button" className="icon-button" onClick={() => setShowComposer(false)} aria-label="Close"><X size={19} /></button></div><label htmlFor="task-title">Task name</label><input id="task-title" autoFocus value={newTitle} onChange={(event) => setNewTitle(event.target.value)} placeholder="What do you need to get done?" maxLength={200} required /><label htmlFor="task-description">Description <span className="optional">(optional)</span></label><textarea id="task-description" className="task-description-input" value={newDescription} onChange={(event) => setNewDescription(event.target.value)} placeholder="Add notes, links or useful details…" rows={3} maxLength={4000} /><div className="form-row task-group-row"><div><label htmlFor="task-group">Group</label><select id="task-group" value={newGroup} onChange={(event) => setNewGroup(event.target.value)}><option value="">No group</option>{groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select></div></div><div className="form-row task-schedule-row"><div><label htmlFor="task-date">Due date <span className="optional">(optional)</span></label><input id="task-date" type="date" value={newDueDate} onChange={(event) => setNewDueDate(event.target.value)} /></div><div className="task-time-fields"><label>Time slot <span className="optional">(optional)</span></label><div><input aria-label="Start time" type="time" value={newStartTime} onChange={(event) => setNewStartTime(event.target.value)} /><span>to</span><input aria-label="End time" type="time" value={newEndTime} onChange={(event) => setNewEndTime(event.target.value)} /></div></div></div><div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setShowComposer(false)}>Cancel</button><button className="primary-button" disabled={busy || !newTitle.trim()}>{busy ? 'Saving…' : editingTaskId ? 'Save changes' : <><Plus size={16} />Create task</>}</button></div></form></div>}
     {notice && <button className="toast" onClick={() => setNotice('')}><Check size={15} />{notice}<X size={14} /></button>}
   </div>
 }
