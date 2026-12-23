@@ -666,3 +666,12 @@ input:focus, select:focus { border-color: #8d80ed; box-shadow: 0 0 0 3px rgba(15
 .progress-panel { min-width:0; padding:20px; border:0; background:transparent; box-shadow:none; }
 .progress-panel .panel-heading { padding-bottom:8px; border-bottom:1px solid rgba(42,52,67,.65); }
 .progress-panel .overall-wheel-wrap { padding-top:20px; }
+
+
+/* Final task row and progress wheel alignment */
+.progress-wheel-inner { border-radius:50% !important; }
+.progress-panel .overall-wheel-wrap { width:100%; display:flex; align-items:center; justify-content:center; padding:20px 0 8px; }
+.progress-panel .progress-wheel { margin-inline:auto; }
+.task-delete-inline { flex:none; align-self:center; display:grid; place-items:center; width:30px; height:30px; margin-left:8px; border:1px solid transparent; border-radius:2px; background:transparent; color:#788597; cursor:pointer; opacity:.55; transition:opacity .16s,color .16s,border-color .16s,background .16s; }
+.task-row:hover .task-delete-inline,.task-delete-inline:focus-visible { opacity:1; color:#e99a98; border-color:rgba(232,132,132,.25); background:rgba(190,75,75,.07); }
+.task-expanded-details { margin-left:34px; margin-right:38px; }
