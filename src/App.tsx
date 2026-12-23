@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
 import {
-  Activity, ArrowUpRight, CalendarDays, Check, CheckCheck,
+  Activity, ArrowUpRight, CalendarDays, Check, CheckCheck, Trash2,
   ChevronLeft, ChevronRight, Circle, Command, LayoutDashboard,
   ListTodo, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Clock,
   Settings2, Sparkles, TrendingUp, X,
@@ -64,6 +64,8 @@ function App() {
   const [groups, setGroups] = useState<TaskGroup[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
   const [selectedGroup, setSelectedGroup] = useState('all')
+  const [taskFilter, setTaskFilter] = useState<'all' | 'open' | 'today' | 'completed' | 'overdue'>('all')
+  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null)
   const [showComposer, setShowComposer] = useState(false)
   const [newTitle, setNewTitle] = useState('')
   const [newGroup, setNewGroup] = useState('')
@@ -119,10 +121,20 @@ function App() {
   const completedTasks = useMemo(() => tasks.filter((task) => task.status === 'done'), [tasks])
   const todayTasks = useMemo(() => activeTasks.filter((task) => task.due_date === todayKey()), [activeTasks])
   const overdueTasks = useMemo(() => activeTasks.filter((task) => task.due_date && task.due_date < todayKey()), [activeTasks])
-  const visibleTasks = useMemo(() => tasks.filter((task) => {
+  const sortTasks = (items: Task[]) => [...items].sort((a, b) => {
+    if (a.due_date && b.due_date && a.due_date !== b.due_date) return a.due_date.localeCompare(b.due_date)
+    if (a.due_date && !b.due_date) return -1
+    if (!a.due_date && b.due_date) return 1
+    if (a.start_time && b.start_time) return a.start_time.localeCompare(b.start_time)
+    if (a.start_time && !b.start_time) return -1
+    if (!a.start_time && b.start_time) return 1
+    return a.created_at.localeCompare(b.created_at)
+  })
+  const visibleTasks = useMemo(() => sortTasks(tasks.filter((task) => {
     const groupMatch = selectedGroup === 'all' || selectedGroup === 'all-tasks' || task.group_id === selectedGroup
-    return groupMatch && task.status !== 'done'
-  }), [tasks, selectedGroup])
+    const filterMatch = taskFilter === 'all' || (taskFilter === 'open' && task.status !== 'done') || (taskFilter === 'completed' && task.status === 'done') || (taskFilter === 'today' && task.due_date === todayKey()) || (taskFilter === 'overdue' && task.status !== 'done' && !!task.due_date && task.due_date < todayKey())
+    return groupMatch && filterMatch
+  })), [tasks, selectedGroup, taskFilter])
 
   async function handleSignIn(event: FormEvent) {
     event.preventDefault()
@@ -162,6 +174,12 @@ function App() {
       setTasks((current) => current.map((item) => item.id === task.id ? { ...item, status: nextStatus, completed_at: completedAt } : item))
       if (nextStatus === 'done') setNotice('Well done! Task completed ✨')
     }
+  }
+  async function deleteTask(task: Task) {
+    if (!supabase) return
+    const { error } = await supabase.from('tasks').delete().eq('id', task.id)
+    if (error) setNotice(error.message)
+    else { setTasks((current) => current.filter((item) => item.id !== task.id)); setExpandedTaskId(null); setNotice('Task deleted') }
   }
   async function addGroup(event: FormEvent) {
     event.preventDefault()
@@ -229,10 +247,12 @@ function App() {
   }
   function renderTask(task: Task) {
     const group = groups.find((item) => item.id === task.group_id)
-    return <div className="task-row" key={task.id}>
+    const expanded = expandedTaskId === task.id
+    return <div className={`task-row task-row-expandable ${expanded ? 'task-row-expanded' : ''}`} key={task.id}>
       <button className={`task-check ${task.status === 'done' ? 'checked' : ''}`} onClick={() => void toggleTask(task)} aria-label={task.status === 'done' ? 'Reopen task' : 'Complete task'}>{task.status === 'done' ? <Check size={14} /> : <Circle size={17} />}</button>
-      <div className="task-main"><span className={task.status === 'done' ? 'task-title is-done' : 'task-title'}>{task.title}</span>{task.description && <span className="task-description-preview">{task.description}</span>}<div className="task-meta">{group && <span className="group-tag"><i style={{ background: group.color }} />{group.name}</span>}{task.due_date && <span className={task.due_date < todayKey() && task.status !== 'done' ? 'due overdue' : 'due'}><CalendarDays size={12} />{dateLabel(task.due_date)}</span>}{(task.start_time || task.end_time) && <span className="due"><Clock size={12} />{task.start_time?.slice(0,5) ?? ''}{task.end_time ? `–${task.end_time.slice(0,5)}` : ''}</span>}</div></div>
+      <button className="task-main task-expand-trigger" onClick={() => setExpandedTaskId(expanded ? null : task.id)} aria-expanded={expanded}><span className={task.status === 'done' ? 'task-title is-done' : 'task-title'}>{task.title}</span><div className="task-meta">{group && <span className="group-tag"><i style={{ background: group.color }} />{group.name}</span>}{task.due_date && <span className={task.due_date < todayKey() && task.status !== 'done' ? 'due overdue' : 'due'}><CalendarDays size={12} />{dateLabel(task.due_date)}</span>}{(task.start_time || task.end_time) && <span className="due"><Clock size={12} />{task.start_time?.slice(0,5) ?? ''}{task.end_time ? `–${task.end_time.slice(0,5)}` : ''}</span>}</div></button>
       <span className={`priority priority-${task.priority}`}>{task.priority}</span>
+      {expanded && <div className="task-expanded-details">{task.description && <p>{task.description}</p>}{!task.description && <p className="muted">No additional details.</p>}<button className="task-delete-button" onClick={() => void deleteTask(task)}><Trash2 size={14} />Delete task</button></div>}
     </div>
   }
   function renderCalendarTask(task: Task) {
