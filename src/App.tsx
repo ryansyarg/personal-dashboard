@@ -133,7 +133,7 @@ function App() {
   })
   const visibleTasks = useMemo(() => sortTasks(tasks.filter((task) => {
     const groupMatch = selectedGroup === 'all' || selectedGroup === 'all-tasks' || task.group_id === selectedGroup
-    const filterMatch = taskFilter === 'all' || (taskFilter === 'open' && task.status !== 'done') || (taskFilter === 'completed' && task.status === 'done') || (taskFilter === 'today' && task.due_date === todayKey()) || (taskFilter === 'overdue' && task.status !== 'done' && !!task.due_date && task.due_date < todayKey())
+    const filterMatch = taskFilter === 'all' || (taskFilter === 'open' && task.status !== 'done') || (taskFilter === 'completed' && task.status === 'done') || (taskFilter === 'today' && task.status !== 'done' && task.due_date === todayKey()) || (taskFilter === 'overdue' && task.status !== 'done' && !!task.due_date && task.due_date < todayKey())
     return groupMatch && filterMatch
   })), [tasks, selectedGroup, taskFilter])
 
